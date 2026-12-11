@@ -25,6 +25,11 @@ updates:
     directories: [/compat/react, /compat/vue, /compat/angular]
     schedule:
       interval: weekly
+    # Angular and vue-tsc pin the TypeScript versions they support; let the
+    # framework (not Dependabot) decide when its app moves to a new TS major.
+    ignore:
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
     groups:
       frameworks:
         patterns: ['*']
