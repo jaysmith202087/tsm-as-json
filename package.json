@@ -1,0 +1,65 @@
+{
+  "name": "tsm-as-json",
+  "version": "0.1.0",
+  "description": "Read InfluxDB TSM (Time-Structured Merge tree) files and get their series and points as JSON. Zero runtime dependencies, with a CLI.",
+  "keywords": [
+    "influxdb",
+    "tsm",
+    "tsm1",
+    "time-series",
+    "json",
+    "parser",
+    "reader",
+    "gorilla",
+    "simple8b",
+    "cli"
+  ],
+  "license": "MIT",
+  "author": "Jared Smith",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jaysmith202087/tsm-as-json.git"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "default": "./dist/node.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "tsm-as-json": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && chmod +x dist/cli.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  },
+  "homepage": "https://github.com/jaysmith202087/tsm-as-json#readme",
+  "bugs": {
+    "url": "https://github.com/jaysmith202087/tsm-as-json/issues"
+  }
+}
