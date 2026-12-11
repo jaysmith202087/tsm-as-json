@@ -7,6 +7,7 @@ import type { Writable } from 'node:stream';
 import { formatTime, seriesToJSON, type IntegerFormat, type Layout, type TimeFormat } from './json.js';
 import { openTSMFile } from './node.js';
 import type { FilterOptions } from './reader.js';
+import { loadTSMIntoPostgres, type LoadOptions } from './postgres.js';
 
 const HELP = `Usage: tsm-as-json <file.tsm | shard-dir>... [options]
 
@@ -28,6 +29,14 @@ Filters:
       --start <time>        Inclusive start (RFC 3339 or integer nanoseconds)
       --end <time>          Inclusive end   (RFC 3339 or integer nanoseconds)
 
+Load into PostgreSQL (needs the "pg" package installed):
+      --postgres <url>      Connection string, e.g. postgres://user:pass@host:5432/db
+                            (or set DATABASE_URL and pass --postgres env)
+      --table <name>        Target table (default tsm_series / tsm_points)
+      --mode <mode>         series (default: JSONB array per series) | points (row per point)
+      --replace             Delete rows previously loaded from the same file first
+      --chunk-size <n>      Series mode: max points per row (default 10000)
+
 Other:
       --no-verify           Skip CRC32 checks on blocks
   -h, --help                Show this help
@@ -37,6 +46,7 @@ Examples:
   tsm-as-json 000000001-000000001.tsm --pretty
   tsm-as-json /var/lib/influxdb/data/telegraf/autogen/1 --ndjson -m cpu > cpu.ndjson
   tsm-as-json data.tsm --keys
+  tsm-as-json data.tsm --postgres postgres://localhost/metrics --mode points
 `;
 
 function version(): string {
@@ -92,6 +102,11 @@ async function main(argv: string[]): Promise<number> {
       start: { type: 'string' },
       end: { type: 'string' },
       'no-verify': { type: 'boolean' },
+      postgres: { type: 'string' },
+      table: { type: 'string' },
+      mode: { type: 'string' },
+      replace: { type: 'boolean' },
+      'chunk-size': { type: 'string' },
       help: { type: 'boolean', short: 'h' },
       version: { type: 'boolean', short: 'v' },
     },
@@ -123,6 +138,16 @@ async function main(argv: string[]): Promise<number> {
   };
   const jsonOpts = { time, integers, layout };
   const files = expandInputs(positionals);
+
+  if (opts.postgres) {
+    return loadPostgres(opts.postgres, files, filter, {
+      table: opts.table,
+      mode: oneOf('mode', opts.mode, ['series', 'points'] as const, 'series'),
+      replaceFile: !!opts.replace,
+      chunkSize: opts['chunk-size'] ? Number(opts['chunk-size']) : undefined,
+      time,
+    });
+  }
   const multi = files.length > 1;
   const indent = opts.pretty && !opts.ndjson ? 2 : undefined;
 
@@ -187,6 +212,34 @@ async function main(argv: string[]): Promise<number> {
       out.end();
       await once(out, 'finish');
     }
+  }
+  return 0;
+}
+
+async function loadPostgres(
+  url: string,
+  files: string[],
+  filter: FilterOptions,
+  options: Pick<LoadOptions, 'table' | 'mode' | 'replaceFile' | 'chunkSize' | 'time'>,
+): Promise<number> {
+  const connectionString = url === 'env' ? process.env.DATABASE_URL : url;
+  if (!connectionString) throw new Error('--postgres env was given but DATABASE_URL is not set');
+  let Client: typeof import('pg').Client;
+  try {
+    const mod = await import('pg');
+    Client = (mod.default ?? mod).Client;
+  } catch {
+    throw new Error('loading into Postgres needs the "pg" package: npm install pg');
+  }
+  const client = new Client({ connectionString });
+  await client.connect();
+  try {
+    for (const file of files) {
+      const r = await loadTSMIntoPostgres(client, file, { ...filter, ...options });
+      process.stderr.write(`${file}: ${r.series} series, ${r.points} points -> ${r.rows} rows in ${r.table}\n`);
+    }
+  } finally {
+    await client.end();
   }
   return 0;
 }

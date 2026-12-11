@@ -1,12 +1,13 @@
 # tsm-as-json
 
-Read **InfluxDB TSM files** (`*.tsm`, the Time-Structured Merge tree storage format used by InfluxDB 1.x and 2.x) and get every series and point back as **JSON**. Use it as a library or from the command line.
+Read **InfluxDB TSM files** (`*.tsm`, the Time-Structured Merge tree storage format used by InfluxDB 1.x and 2.x) and get every series and point back as **JSON**, or **load them into PostgreSQL as JSONB**. Use it as a library or from the command line.
 
 - No runtime dependencies. It has its own decoders for Gorilla floats, simple8b, zigzag/RLE integers, bit-packed booleans and Snappy strings.
 - Exact values: int64/uint64 values and nanosecond timestamps are decoded as `bigint`, and JSON output never silently loses precision.
 - Handles large files: the reader loads only the index, decodes blocks on demand, and the CLI streams output (NDJSON or one JSON document).
 - Verified against files written by InfluxDB's own `tsm1` writer (see [Testing](#testing)).
 - Checks the CRC32 of every block by default.
+- Postgres loader: loads files into JSONB tables in one transaction, keeps int64 values exact, and makes tags queryable with `@>`.
 
 ## Install
 
@@ -16,7 +17,7 @@ npm install tsm-as-json
 npx tsm-as-json 000000001-000000001.tsm --pretty
 ```
 
-Requires Node.js 18 or newer. The core (`tsm-as-json`) works on plain `Uint8Array`s, so it also runs in browsers, Deno and Bun. File helpers live in `tsm-as-json/node`.
+Requires Node.js 18 or newer. For the Postgres loader, also `npm install pg`. The core (`tsm-as-json`) works on plain `Uint8Array`s, so it also runs in browsers, Deno and Bun. File helpers live in `tsm-as-json/node`.
 
 ## CLI
 
@@ -38,6 +39,13 @@ Filters:
   -k, --key <prefix>        Only keys starting with this prefix
       --start <time>        Inclusive start (RFC 3339 or integer nanoseconds)
       --end <time>          Inclusive end   (RFC 3339 or integer nanoseconds)
+
+Load into PostgreSQL (needs the "pg" package installed):
+      --postgres <url>      Connection string (or "env" to use DATABASE_URL)
+      --table <name>        Target table (default tsm_series / tsm_points)
+      --mode <mode>         series (default) | points
+      --replace             Delete rows previously loaded from the same file first
+      --chunk-size <n>      Series mode: max points per row (default 10000)
 
 Other:
       --no-verify           Skip CRC32 checks on blocks
@@ -145,9 +153,90 @@ const json = await tsmToJSON(bytes, { time: 'ms', layout: 'columns' });
 | `parseKey(key)` | `cpu,host=a#!~#usage` to `{ measurement, tags, field }` |
 | `decodeBlock(block)` | Decodes a single raw TSM block |
 | `readTSMFile`, `openTSMFile`, `fileSource` (`tsm-as-json/node`) | File-backed helpers that read on demand |
+| `loadTSMIntoPostgres`, `loadTSMFilesIntoPostgres`, `createTableSQL` (`tsm-as-json/postgres`) | Load into PostgreSQL ([details](#load-into-postgresql)) |
 
 Filters: `measurements`, `fields`, `keyPrefix`, `filter(info)`, `start`, `end`.
 JSON options: `time` (`iso` \| `ns` \| `us` \| `ms` \| `s`), `integers` (`auto` \| `string` \| `number`), `layout` (`points` \| `columns`).
+
+## Load into PostgreSQL
+
+Install the `pg` driver alongside the package (it's an optional peer dependency):
+
+```sh
+npm install tsm-as-json pg
+```
+
+### From the CLI
+
+```sh
+# One row per series, points as a JSONB array (default "series" mode)
+tsm-as-json 000000001-000000001.tsm --postgres postgres://user:pass@localhost:5432/metrics
+
+# One row per point, a whole shard directory, into a custom table
+tsm-as-json /var/lib/influxdb/data/telegraf/autogen/1 \
+  --postgres env --mode points --table influx.cpu_points -m cpu   # "env" reads DATABASE_URL
+
+# Re-running the same file? --replace deletes that file's earlier rows first
+tsm-as-json data.tsm --postgres env --replace
+```
+
+Each file loads in its own transaction, so a corrupt block or lost connection leaves no partial data behind.
+
+### From code
+
+```ts
+import pg from 'pg';
+import { loadTSMIntoPostgres } from 'tsm-as-json/postgres';
+
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+const result = await loadTSMIntoPostgres(pool, '000000001-000000001.tsm', {
+  mode: 'points',          // or 'series' (default)
+  table: 'tsm_points',     // schema-qualified names work too
+  measurements: ['cpu'],   // any reader filter: fields, keyPrefix, start, end, ...
+  replaceFile: true,
+});
+console.log(result); // { table, mode, series, points, rows }
+```
+
+`loadTSMIntoPostgres(db, input, options)` takes any client with `query(text, values)`: a `pg` Client or Pool, or PGlite. `input` can be a file path, bytes, a `ByteSource` or an open `TSMReader`. `loadTSMFilesIntoPostgres(db, paths, options)` loads several files. `createTableSQL(mode, table)` returns the DDL if you'd rather create tables yourself (then pass `createTable: false`).
+
+| Option | Default | |
+|---|---|---|
+| `mode` | `series` | `series`: one row per series chunk with a JSONB `points` array. `points`: one row per point |
+| `table` | `tsm_series` / `tsm_points` | Target table; it (and its schema) is created if missing (`createTable: false` to skip) |
+| `chunkSize` | `10000` | Series mode: max points per row |
+| `time` | `iso` | Time format inside series-mode JSONB (`iso`, `ns`, `us`, `ms`, `s`) |
+| `replaceFile` | `false` | Delete rows with the same `file` label first |
+| `fileLabel` | the path | Value stored in the `file` column |
+| `batchSize` | 1000 / 5000 | Rows per `INSERT` |
+| `transaction` | `true` | Wrap the load in `BEGIN`/`COMMIT` |
+
+### Tables
+
+**`points` mode** (`tsm_points`): `file, key, measurement, tags jsonb, field, type, time timestamptz, time_ns bigint, value jsonb, loaded_at`. Indexed on `(measurement, field, time_ns)`, `file`, and GIN on `tags`.
+
+**`series` mode** (`tsm_series`): `file, key, measurement, tags jsonb, field, type, chunk, point_count, min_time, max_time, min_time_ns, max_time_ns, points jsonb, loaded_at`. `points` holds `[{"time": ..., "value": ...}, ...]`.
+
+`time_ns` keeps full nanosecond precision; `timestamptz` is rounded to microseconds. Values are stored as JSONB numbers, which Postgres keeps as exact `numeric`, so int64/uint64 values such as `9223372036854775807` load with no rounding. Float `±Infinity` is stored as the strings `"Infinity"` / `"-Infinity"`.
+
+### Querying
+
+```sql
+-- Average CPU per host for one hour (points mode)
+SELECT tags->>'host' AS host, avg((value)::float8) AS avg_usage
+FROM tsm_points
+WHERE measurement = 'cpu' AND field = 'usage_user'
+  AND time BETWEEN '2025-12-11 00:00Z' AND '2025-12-11 01:00Z'
+GROUP BY 1;
+
+-- Filter by tag with the GIN index
+SELECT time, value FROM tsm_points WHERE tags @> '{"region": "us-east"}' ORDER BY time_ns;
+
+-- Unpack series-mode rows into points
+SELECT s.measurement, s.tags, p->>'time' AS time, p->'value' AS value
+FROM tsm_series s, jsonb_array_elements(s.points) AS p
+WHERE s.measurement = 'disk';
+```
 
 ## Notes and limitations
 
@@ -176,7 +265,7 @@ All integers are big-endian. Timestamps use delta + simple8b, RLE or raw encodin
 npm test
 ```
 
-`test/fixtures/sample.tsm` was written by InfluxDB's own `tsm1` writer and encoders (v1.11.8). It covers every block type and every timestamp and integer encoding, plus edge cases: ±Inf, -0, int64/uint64 limits, pre-1970 times, multi-block keys, Unicode strings and escaped keys. The tests check that every decoded point matches what InfluxDB wrote. To regenerate the fixtures (needs Go):
+`test/fixtures/sample.tsm` was written by InfluxDB's own `tsm1` writer and encoders (v1.11.8). It covers every block type and every timestamp and integer encoding, plus edge cases: ±Inf, -0, int64/uint64 limits, pre-1970 times, multi-block keys, Unicode strings and escaped keys. The tests check that every decoded point matches what InfluxDB wrote. The Postgres tests load that file into a real server in both modes and check every stored value. They use `TSM_TEST_PG_URL` (default `postgres://postgres:postgres@localhost:5432/tsm_test`) and are skipped if no server is reachable. To regenerate the fixtures (needs Go):
 
 ```sh
 ./scripts/fixturegen/generate.sh

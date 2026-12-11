@@ -1,7 +1,7 @@
 {
   "name": "tsm-as-json",
   "version": "0.1.0",
-  "description": "Read InfluxDB TSM (Time-Structured Merge tree) files and get their series and points as JSON. Zero runtime dependencies, with a CLI.",
+  "description": "Read InfluxDB TSM files as JSON, or load them into PostgreSQL as JSONB. Zero runtime dependencies, with a CLI.",
   "keywords": [
     "influxdb",
     "tsm",
@@ -12,7 +12,10 @@
     "reader",
     "gorilla",
     "simple8b",
-    "cli"
+    "cli",
+    "postgres",
+    "postgresql",
+    "jsonb"
   ],
   "license": "MIT",
   "author": "Jared Smith",
@@ -35,6 +38,10 @@
       "types": "./dist/node.d.ts",
       "default": "./dist/node.js"
     },
+    "./postgres": {
+      "types": "./dist/postgres.d.ts",
+      "default": "./dist/postgres.js"
+    },
     "./package.json": "./package.json"
   },
   "bin": {
@@ -54,6 +61,8 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.1",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vitest": "^3.2.7"
@@ -61,5 +70,13 @@
   "homepage": "https://github.com/jaysmith202087/tsm-as-json#readme",
   "bugs": {
     "url": "https://github.com/jaysmith202087/tsm-as-json/issues"
+  },
+  "peerDependencies": {
+    "pg": "^8.0.0"
+  },
+  "peerDependenciesMeta": {
+    "pg": {
+      "optional": true
+    }
   }
 }
