@@ -1,4 +1,4 @@
-import { readUvarint, TSMFormatError } from './encoding/bytes.js';
+import { DEFAULT_MAX_POINTS_PER_BLOCK, readUvarint, TSMFormatError } from './encoding/bytes.js';
 import { decodeBooleans } from './encoding/boolean.js';
 import { decodeFloats } from './encoding/float.js';
 import { decodeIntegers, decodeUnsigned } from './encoding/integer.js';
@@ -35,31 +35,37 @@ export function blockTypeName(typ: number): FieldType {
  * Decodes one TSM data block (without its 4-byte CRC prefix):
  * `type(1) | uvarint(len(ts)) | ts block | values block`.
  */
-export function decodeBlock(block: Uint8Array): DecodedBlock {
+export interface DecodeOptions {
+  /** Refuse blocks claiming more points than this (default 1,000,000). Protects against crafted files. */
+  maxPointsPerBlock?: number;
+}
+
+export function decodeBlock(block: Uint8Array, options: DecodeOptions = {}): DecodedBlock {
+  const max = options.maxPointsPerBlock ?? DEFAULT_MAX_POINTS_PER_BLOCK;
   if (block.length < 1) throw new TSMFormatError('empty block');
   const type = blockTypeName(block[0]);
   const [tsLen, tsStart] = readUvarint(block, 1);
   const tsEnd = tsStart + tsLen;
   if (tsEnd > block.length) throw new TSMFormatError('block: not enough data for timestamps');
 
-  const times = decodeTimestamps(block.subarray(tsStart, tsEnd));
+  const times = decodeTimestamps(block.subarray(tsStart, tsEnd), max);
   const vb = block.subarray(tsEnd);
   let values: FieldValue[];
   switch (type) {
     case 'float':
-      values = decodeFloats(vb);
+      values = decodeFloats(vb, max);
       break;
     case 'integer':
-      values = decodeIntegers(vb);
+      values = decodeIntegers(vb, max);
       break;
     case 'unsigned':
-      values = decodeUnsigned(vb);
+      values = decodeUnsigned(vb, max);
       break;
     case 'boolean':
-      values = decodeBooleans(vb);
+      values = decodeBooleans(vb, max);
       break;
     case 'string':
-      values = decodeStrings(vb);
+      values = decodeStrings(vb, max);
       break;
   }
   if (values.length !== times.length) {

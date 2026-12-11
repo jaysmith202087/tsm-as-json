@@ -5,6 +5,8 @@ Read **InfluxDB TSM files** (`*.tsm`, the Time-Structured Merge tree storage for
 - No runtime dependencies. It has its own decoders for Gorilla floats, simple8b, zigzag/RLE integers, bit-packed booleans and Snappy strings.
 - Exact values: int64/uint64 values and nanosecond timestamps are decoded as `bigint`, and JSON output never silently loses precision.
 - Handles large files: the reader loads only the index, decodes blocks on demand, and the CLI streams output (NDJSON or one JSON document).
+- Works in any TypeScript, React, Angular or Vue project. It ships ES module and CommonJS builds, with types for every TypeScript module mode, and the browser core is about 5 KB gzipped. See [Compatibility](#compatibility).
+- Safe with untrusted files: the decoders are fuzz-tested and hardened against crafted input. See [SECURITY.md](SECURITY.md).
 - Verified against files written by InfluxDB's own `tsm1` writer (see [Testing](#testing)).
 - Checks the CRC32 of every block by default.
 - Postgres loader: loads files into JSONB tables in one transaction, keeps int64 values exact, and makes tags queryable with `@>`.
@@ -17,7 +19,7 @@ npm install tsm-as-json
 npx tsm-as-json 000000001-000000001.tsm --pretty
 ```
 
-Requires Node.js 18 or newer. For the Postgres loader, also `npm install pg`. The core (`tsm-as-json`) works on plain `Uint8Array`s, so it also runs in browsers, Deno and Bun. File helpers live in `tsm-as-json/node`.
+Requires Node.js 18 or newer. For the Postgres loader, also `npm install pg`. The core (`tsm-as-json`) has no Node dependencies, so it also runs in browsers, Deno, Bun and web workers. File helpers live in `tsm-as-json/node`, and the database loader in `tsm-as-json/postgres`.
 
 ## CLI
 
@@ -155,8 +157,79 @@ const json = await tsmToJSON(bytes, { time: 'ms', layout: 'columns' });
 | `readTSMFile`, `openTSMFile`, `fileSource` (`tsm-as-json/node`) | File-backed helpers that read on demand |
 | `loadTSMIntoPostgres`, `loadTSMFilesIntoPostgres`, `createTableSQL` (`tsm-as-json/postgres`) | Load into PostgreSQL ([details](#load-into-postgresql)) |
 
-Filters: `measurements`, `fields`, `keyPrefix`, `filter(info)`, `start`, `end`.
+Inputs: `Uint8Array`/`Buffer`, `ArrayBuffer`, `Blob`/`File`, or any `{ size, read(offset, length) }` source.
+Filters: `measurements`, `fields`, `keyPrefix`, `filter(info)`, `start`, `end`. Safety: `verifyChecksums` (default `true`), `maxPointsPerBlock` (default 1,000,000).
 JSON options: `time` (`iso` \| `ns` \| `us` \| `ms` \| `s`), `integers` (`auto` \| `string` \| `number`), `layout` (`points` \| `columns`).
+
+## In the browser: React, Angular, Vue
+
+The main entry point is browser-safe. `TSMReader.open` and `tsmToJSON` accept a `File`/`Blob` directly. Only the index and the blocks you ask for are read, so large uploads don't have to be loaded into memory whole.
+
+**React**
+
+```tsx
+import { useState } from 'react';
+import { tsmToJSON, type JSONDocument } from 'tsm-as-json';
+
+export function TsmViewer() {
+  const [doc, setDoc] = useState<JSONDocument>();
+  return (
+    <>
+      <input type="file" accept=".tsm" onChange={async (e) => {
+        const file = e.target.files?.[0];
+        if (file) setDoc(await tsmToJSON(file));
+      }} />
+      <pre>{doc && JSON.stringify(doc.series.slice(0, 3), null, 2)}</pre>
+    </>
+  );
+}
+```
+
+**Angular**
+
+```ts
+import { Component, signal } from '@angular/core';
+import { JsonPipe } from '@angular/common';
+import { tsmToJSON, type JSONDocument } from 'tsm-as-json';
+
+@Component({
+  selector: 'app-tsm-viewer',
+  imports: [JsonPipe],
+  template: `
+    <input type="file" accept=".tsm" (change)="load($event)" />
+    <pre>{{ doc()?.series | json }}</pre>
+  `,
+})
+export class TsmViewer {
+  readonly doc = signal<JSONDocument | undefined>(undefined);
+  async load(e: Event) {
+    const file = (e.target as HTMLInputElement).files?.[0];
+    if (file) this.doc.set(await tsmToJSON(file));
+  }
+}
+```
+
+**Vue**
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import { tsmToJSON, type JSONDocument } from 'tsm-as-json';
+
+const doc = ref<JSONDocument>();
+async function load(e: Event) {
+  const file = (e.target as HTMLInputElement).files?.[0];
+  if (file) doc.value = await tsmToJSON(file);
+}
+</script>
+
+<template>
+  <input type="file" accept=".tsm" @change="load" />
+  <pre>{{ doc?.series }}</pre>
+</template>
+```
+
+`fetch` works too: `await tsmToJSON(await (await fetch('/data.tsm')).arrayBuffer())`. Use `time: 'ms'` if you want numbers you can pass straight to `new Date()` or a charting library.
 
 ## Load into PostgreSQL
 
@@ -238,6 +311,25 @@ FROM tsm_series s, jsonb_array_elements(s.points) AS p
 WHERE s.measurement = 'disk';
 ```
 
+## Compatibility
+
+Every CI run installs the packed npm tarball, exactly what users get, into real projects and checks each one:
+
+| Project | What's checked |
+|---|---|
+| **React** 19 (Vite, TypeScript 7) | type-check, production build, decodes a TSM file in headless Chrome |
+| **Vue** 3.5 (Vite, `vue-tsc`) | type-check, production build, decodes a TSM file in headless Chrome |
+| **Angular** 22 (Angular CLI) | strict build, decodes a TSM file in headless Chrome |
+| **TypeScript** 4.7, 5.0, 5.9, 6.0, 7.0 | `node10`, `node16` (CJS and ESM) and `bundler` resolution, compiled and run |
+| **Node.js** 18, 20, 22, 24 | ESM `import` and CommonJS `require` |
+
+The apps live in [`compat/`](compat). Run them locally with `npm run compat` (or `node compat/run.mjs react`). Packaging is also linted with `publint` and `@arethetypeswrong/cli` on every run.
+
+Notes:
+- Values are decoded as JavaScript `bigint` for int64/uint64 and timestamps, which every current browser supports. JSON output converts these to numbers or strings for you.
+- The package works with or without the DOM or Node type libraries; its own types need neither.
+- `Uint8Array`/`ArrayBuffer` from another realm (Jest with jsdom, iframes, workers) are accepted.
+
 ## Notes and limitations
 
 - **Tombstones are not applied.** InfluxDB records deletes in `.tombstone` files next to the `.tsm` file. Points deleted that way, but not yet compacted away, will still show up.
@@ -270,6 +362,10 @@ npm test
 ```sh
 ./scripts/fixturegen/generate.sh
 ```
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for how to report a vulnerability and for the threat model. In short: decoders treat every file as untrusted, the Postgres loader only uses bound parameters, there are no runtime dependencies, and releases are published with npm provenance.
 
 ## License
 

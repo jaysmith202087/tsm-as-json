@@ -27,45 +27,74 @@
   "engines": {
     "node": ">=18"
   },
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
+  "main": "./dist/cjs/index.js",
+  "types": "./dist/cjs/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
     },
     "./node": {
-      "types": "./dist/node.d.ts",
-      "default": "./dist/node.js"
+      "import": {
+        "types": "./dist/esm/node.d.ts",
+        "default": "./dist/esm/node.js"
+      },
+      "require": {
+        "types": "./dist/cjs/node.d.ts",
+        "default": "./dist/cjs/node.js"
+      }
     },
     "./postgres": {
-      "types": "./dist/postgres.d.ts",
-      "default": "./dist/postgres.js"
+      "import": {
+        "types": "./dist/esm/postgres.d.ts",
+        "default": "./dist/esm/postgres.js"
+      },
+      "require": {
+        "types": "./dist/cjs/postgres.d.ts",
+        "default": "./dist/cjs/postgres.js"
+      }
     },
     "./package.json": "./package.json"
   },
   "bin": {
-    "tsm-as-json": "./dist/cli.js"
+    "tsm-as-json": "./dist/esm/cli.js"
   },
   "files": [
     "dist",
+    "src",
+    "node",
+    "postgres",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "SECURITY.md",
+    "CHANGELOG.md"
   ],
   "sideEffects": false,
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json && chmod +x dist/cli.js",
+    "build": "node scripts/build.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+    "prepublishOnly": "npm run typecheck && npm test && npm run build && npm run check:package",
+    "check:package": "publint --strict && attw --pack .",
+    "audit": "npm audit --audit-level=moderate",
+    "compat": "node compat/run.mjs",
+    "smoke": "node scripts/smoke.mjs"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
     "@types/node": "^22.20.8",
     "@types/pg": "^8.23.1",
     "pg": "^8.23.1",
+    "publint": "^0.3.25",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
-    "vitest": "^3.2.7"
+    "vitest": "^5.1.2"
   },
   "homepage": "https://github.com/jaysmith202087/tsm-as-json#readme",
   "bugs": {
@@ -78,5 +107,6 @@
     "pg": {
       "optional": true
     }
-  }
+  },
+  "module": "./dist/esm/index.js"
 }

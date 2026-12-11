@@ -1,5 +1,5 @@
 import type { FieldType, FieldValue } from './block.js';
-import { TSMReader, type ByteSource, type FilterOptions, type SeriesData } from './reader.js';
+import { TSMReader, type BlobLike, type ByteSource, type FilterOptions, type SeriesData } from './reader.js';
 
 export type TimeFormat = 'iso' | 'ns' | 'us' | 'ms' | 's';
 export type IntegerFormat = 'auto' | 'string' | 'number';
@@ -114,7 +114,7 @@ export type TSMToJSONOptions = JSONOptions & FilterOptions;
 
 /** Reads a whole TSM file (bytes or a ByteSource) into a JSON-safe document. */
 export async function tsmToJSON(
-  input: Uint8Array | ByteSource | TSMReader,
+  input: Uint8Array | ArrayBuffer | ByteSource | BlobLike | TSMReader,
   options: TSMToJSONOptions = {},
 ): Promise<JSONDocument> {
   const reader = input instanceof TSMReader ? input : await TSMReader.open(input);
@@ -130,7 +130,7 @@ export async function tsmToJSON(
 
 /** Convenience: `tsmToJSON` followed by `JSON.stringify`. */
 export async function tsmToJSONString(
-  input: Uint8Array | ByteSource | TSMReader,
+  input: Uint8Array | ArrayBuffer | ByteSource | BlobLike | TSMReader,
   options: TSMToJSONOptions & { pretty?: boolean } = {},
 ): Promise<string> {
   const doc = await tsmToJSON(input, options);

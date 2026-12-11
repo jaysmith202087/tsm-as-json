@@ -1,4 +1,4 @@
-import { TSMFormatError } from './bytes.js';
+import { checkCount, DEFAULT_MAX_POINTS_PER_BLOCK, TSMFormatError } from './bytes.js';
 
 /** Bit pattern Go's math.NaN() produces; InfluxDB uses it as the end-of-stream marker. */
 const UVNAN = 0x7ff8000000000001n;
@@ -50,7 +50,7 @@ function toFloat(bits: bigint): number {
 }
 
 /** Decodes a Gorilla (XOR) compressed TSM float block. */
-export function decodeFloats(b: Uint8Array): number[] {
+export function decodeFloats(b: Uint8Array, maxPoints = DEFAULT_MAX_POINTS_PER_BLOCK): number[] {
   if (b.length === 0) return [];
   const encoding = b[0] >> 4;
   if (encoding !== 1) throw new TSMFormatError(`unknown float encoding ${encoding}`);
@@ -64,6 +64,7 @@ export function decodeFloats(b: Uint8Array): number[] {
   let leading = 0;
   let trailing = 0;
   for (;;) {
+    checkCount(out.length + 1, maxPoints, 'floats');
     if (br.bit() === 0) {
       out.push(toFloat(val)); // same value as before
       continue;

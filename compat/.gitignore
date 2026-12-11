@@ -1,0 +1,7 @@
+node_modules/
+dist/
+out/
+.pack/
+.angular/
+tsconfig.gen.json
+typescript/*/consumer.ts

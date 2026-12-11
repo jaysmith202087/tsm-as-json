@@ -1,0 +1,5 @@
+{
+  "main": "../dist/cjs/postgres.js",
+  "module": "../dist/esm/postgres.js",
+  "types": "../dist/cjs/postgres.d.ts"
+}

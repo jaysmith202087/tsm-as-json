@@ -1,10 +1,13 @@
 export {
   TSMReader,
   bytesSource,
+  blobSource,
+  toSource,
   toNanos,
   MAGIC,
   VERSION,
   type ByteSource,
+  type BlobLike,
   type IndexEntry,
   type KeyInfo,
   type SeriesData,
@@ -12,7 +15,7 @@ export {
   type FilterOptions,
   type TimeInput,
 } from './reader.js';
-export { decodeBlock, BLOCK_TYPES, type DecodedBlock, type FieldType, type FieldValue } from './block.js';
+export { decodeBlock, BLOCK_TYPES, type DecodeOptions, type DecodedBlock, type FieldType, type FieldValue } from './block.js';
 export { parseKey, FIELD_SEPARATOR, type ParsedKey } from './key.js';
 export {
   tsmToJSON,
@@ -30,7 +33,7 @@ export {
   type IntegerFormat,
   type Layout,
 } from './json.js';
-export { TSMFormatError } from './encoding/bytes.js';
+export { TSMFormatError, DEFAULT_MAX_POINTS_PER_BLOCK } from './encoding/bytes.js';
 export { decodeTimestamps } from './encoding/timestamp.js';
 export { decodeFloats } from './encoding/float.js';
 export { decodeIntegers, decodeUnsigned } from './encoding/integer.js';

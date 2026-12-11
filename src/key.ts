@@ -46,7 +46,13 @@ export function parseKey(key: string): ParsedKey {
   const tags: Record<string, string> = {};
   for (const part of tagParts) {
     const [k, ...rest] = splitUnescaped(part, '=');
-    tags[unescape(k)] = unescape(rest.join('='));
+    // defineProperty, not assignment, so a tag named "__proto__" can't touch the prototype.
+    Object.defineProperty(tags, unescape(k), {
+      value: unescape(rest.join('=')),
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
   }
   return { seriesKey, measurement: unescape(measurement), tags, field };
 }

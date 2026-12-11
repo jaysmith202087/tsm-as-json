@@ -7,6 +7,13 @@ export class TSMFormatError extends Error {
   }
 }
 
+/** Default cap on points decoded from one block. InfluxDB writes at most 1000 by default. */
+export const DEFAULT_MAX_POINTS_PER_BLOCK = 1_000_000;
+
+export function checkCount(n: number, max: number, what: string): void {
+  if (n > max) throw new TSMFormatError(`${what}: ${n} points exceeds the limit of ${max} per block`);
+}
+
 export function view(b: Uint8Array): DataView {
   return new DataView(b.buffer, b.byteOffset, b.byteLength);
 }

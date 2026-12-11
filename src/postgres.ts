@@ -8,7 +8,7 @@
 import type { FieldValue } from './block.js';
 import { formatISO, formatValue, type TimeFormat } from './json.js';
 import { openTSMFile } from './node.js';
-import { TSMReader, type ByteSource, type FilterOptions, type SeriesData } from './reader.js';
+import { TSMReader, type BlobLike, type ByteSource, type FilterOptions, type SeriesData } from './reader.js';
 
 export interface Queryable {
   query(text: string, values?: unknown[]): Promise<unknown>;
@@ -132,7 +132,26 @@ function defaultTable(mode: LoadMode): string {
  */
 export function valueToJSONText(v: FieldValue): string {
   if (typeof v === 'bigint') return v.toString();
+  if (typeof v === 'string') return JSON.stringify(pgSafe(v));
   return JSON.stringify(formatValue(v));
+}
+
+/**
+ * Postgres `text` and `jsonb` cannot hold U+0000, so NUL characters are
+ * replaced with U+FFFD rather than failing the whole load.
+ */
+export function pgSafe(s: string): string;
+export function pgSafe(s: string | null): string | null;
+export function pgSafe(s: string | null): string | null {
+  return s !== null && s.includes('\u0000') ? s.replace(/\u0000/g, '\uFFFD') : s;
+}
+
+function tagsJSON(tags: Record<string, string>): string {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(tags)) {
+    Object.defineProperty(out, pgSafe(k), { value: pgSafe(v), enumerable: true, writable: true, configurable: true });
+  }
+  return JSON.stringify(out);
 }
 
 function pointsJSONText(s: SeriesData, from: number, to: number, time: TimeFormat): string {
@@ -187,7 +206,7 @@ function isPool(db: Queryable): db is PoolLike {
  */
 export async function loadTSMIntoPostgres(
   db: Queryable,
-  input: string | Uint8Array | ByteSource | TSMReader,
+  input: string | Uint8Array | ArrayBuffer | ByteSource | BlobLike | TSMReader,
   options: LoadOptions = {},
 ): Promise<LoadResult> {
   const mode = options.mode ?? 'series';
@@ -196,7 +215,7 @@ export async function loadTSMIntoPostgres(
   const chunkSize = Math.max(1, options.chunkSize ?? 10_000);
   const batchSize = Math.max(1, options.batchSize ?? (mode === 'points' ? 5000 : 1000));
   const time = options.time ?? 'iso';
-  const file = options.fileLabel ?? (typeof input === 'string' ? input : null);
+  const file = pgSafe(options.fileLabel ?? (typeof input === 'string' ? input : null));
 
   const ownsReader = !(input instanceof TSMReader);
   const reader =
@@ -232,10 +251,13 @@ export async function loadTSMIntoPostgres(
     for await (const s of reader.series(options)) {
       result.series++;
       result.points += s.times.length;
-      const tags = JSON.stringify(s.tags);
+      const tags = tagsJSON(s.tags);
+      const key = pgSafe(s.key);
+      const measurement = pgSafe(s.measurement);
+      const field = pgSafe(s.field);
       if (mode === 'points') {
         for (let i = 0; i < s.times.length; i++) {
-          batch.push([file, s.key, s.measurement, tags, s.field, s.type, pgTime(s.times[i]), s.times[i].toString(), valueToJSONText(s.values[i])]);
+          batch.push([file, key, measurement, tags, field, s.type, pgTime(s.times[i]), s.times[i].toString(), valueToJSONText(s.values[i])]);
           if (batch.length >= batchSize) await flush();
         }
       } else {
@@ -245,7 +267,7 @@ export async function loadTSMIntoPostgres(
           const minT = n ? s.times[from] : undefined;
           const maxT = n ? s.times[to - 1] : undefined;
           batch.push([
-            file, s.key, s.measurement, tags, s.field, s.type, chunk, to - from,
+            file, key, measurement, tags, field, s.type, chunk, to - from,
             minT === undefined ? null : pgTime(minT),
             maxT === undefined ? null : pgTime(maxT),
             minT?.toString() ?? null,

@@ -1,8 +1,12 @@
 import { readUvarint, TSMFormatError } from './bytes.js';
 
 /** Decompresses a raw Snappy block (not the framed/streaming format). */
-export function snappyDecode(src: Uint8Array): Uint8Array {
+export function snappyDecode(src: Uint8Array, maxLength = 256 * 1024 * 1024): Uint8Array {
   const [length, start] = readUvarint(src, 0);
+  // A 3-byte copy element yields at most 64 bytes, so honest data can't expand
+  // by more than ~22x. Refuse bigger claims before allocating.
+  if (length > (src.length - start) * 22 + 64) throw new TSMFormatError('snappy: declared length is impossible for input size');
+  if (length > maxLength) throw new TSMFormatError(`snappy: decoded size ${length} exceeds limit ${maxLength}`);
   const out = new Uint8Array(length);
   let s = start;
   let d = 0;

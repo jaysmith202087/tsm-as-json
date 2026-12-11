@@ -203,6 +203,17 @@ func main() {
 	check(w2.Write([]byte("tiny#!~#v"), tsm1.Values{tsm1.NewValue(1, true)}))
 	check(w2.WriteIndex())
 	check(w2.Close())
+	// Hostile-but-valid file: prototype-pollution tag names and NUL bytes in strings.
+	f3, err := os.Create(filepath.Join(outDir, "hostile.tsm"))
+	check(err)
+	w3, err := tsm1.NewTSMWriter(f3)
+	check(err)
+	check(w3.Write([]byte("evil,__proto__=polluted,constructor=x#!~#msg"), tsm1.Values{
+		tsm1.NewValue(1, "nul\x00inside"),
+		tsm1.NewValue(2, "\x00"),
+	}))
+	check(w3.WriteIndex())
+	check(w3.Close())
 	fmt.Println("ok")
 }
 

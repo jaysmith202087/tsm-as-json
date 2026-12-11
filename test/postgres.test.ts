@@ -133,6 +133,16 @@ describe('Postgres loader', () => {
     expect(exists.rows[0].t).toBeNull(); // CREATE TABLE was rolled back too
   });
 
+  it('stores NUL bytes and __proto__ tags safely', async (ctx) => {
+    if (!available) return ctx.skip();
+    await loadTSMIntoPostgres(pool!, fixture('hostile.tsm'), { mode: 'points', table: 'tsm_test.hostile' });
+    const r = await pool!.query(`SELECT tags->>'__proto__' AS p, value #>> '{}' AS v FROM tsm_test.hostile ORDER BY time_ns`);
+    expect(r.rows).toEqual([
+      { p: 'polluted', v: 'nul\uFFFDinside' },
+      { p: 'polluted', v: '\uFFFD' },
+    ]);
+  });
+
   it('loads from the CLI', async (ctx) => {
     if (!available) return ctx.skip();
     const out = execFileSync(

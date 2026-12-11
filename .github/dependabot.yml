@@ -1,0 +1,30 @@
+version: 2
+updates:
+  # The package's own (dev) dependencies
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      dev-dependencies:
+        dependency-type: development
+        update-types: [minor, patch]
+
+  # Pinned GitHub Actions (SHA pins get bumped here)
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
+
+  # Framework compatibility apps: keep them on current React, Vue and Angular
+  - package-ecosystem: npm
+    directories: [/compat/react, /compat/vue, /compat/angular]
+    schedule:
+      interval: weekly
+    groups:
+      frameworks:
+        patterns: ['*']

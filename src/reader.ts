@@ -27,6 +27,28 @@ export function bytesSource(bytes: Uint8Array): ByteSource {
   };
 }
 
+/** Anything with Blob's `size` and `slice()`, e.g. a browser `File` from an `<input type="file">`. */
+export interface BlobLike {
+  readonly size: number;
+  slice(start?: number, end?: number): { arrayBuffer(): Promise<ArrayBuffer> };
+}
+
+/**
+ * A {@link ByteSource} over a `Blob`/`File`. Only the index and the blocks you
+ * ask for are read, so large files work in the browser without loading them whole.
+ */
+export function blobSource(blob: BlobLike): ByteSource {
+  return {
+    size: blob.size,
+    async read(offset, length) {
+      if (offset < 0 || offset + length > blob.size) {
+        throw new TSMFormatError(`read past end of data (${offset}+${length} > ${blob.size})`);
+      }
+      return new Uint8Array(await blob.slice(offset, offset + length).arrayBuffer());
+    },
+  };
+}
+
 export interface IndexEntry {
   minTime: bigint;
   maxTime: bigint;
@@ -57,6 +79,8 @@ export interface ReadOptions {
   end?: TimeInput;
   /** Verify each block's CRC32 (default true). */
   verifyChecksums?: boolean;
+  /** Refuse blocks claiming more points than this (default 1,000,000). */
+  maxPointsPerBlock?: number;
 }
 
 export interface FilterOptions extends ReadOptions {
@@ -79,6 +103,7 @@ export function toNanos(t: TimeInput): bigint {
     return BigInt(Math.trunc(t));
   }
   const s = t.trim();
+  if (s.length > 64) throw new RangeError('time string is too long');
   if (/^-?\d+$/.test(s)) return BigInt(s);
   // ISO 8601 with optional sub-millisecond digits.
   const m = /^(.*?)(?:\.(\d+))?(Z|[+-]\d{2}:?\d{2})?$/i.exec(s);
@@ -91,6 +116,21 @@ export function toNanos(t: TimeInput): bigint {
 
 const utf8 = new TextDecoder('utf-8');
 
+function isByteSource(x: unknown): x is ByteSource {
+  return typeof x === 'object' && x !== null && typeof (x as ByteSource).read === 'function';
+}
+
+/** Accepts bytes, an ArrayBuffer, a Blob/File, or a ByteSource. */
+export function toSource(input: Uint8Array | ArrayBuffer | ByteSource | BlobLike): ByteSource {
+  // Realm-safe checks: instanceof fails for typed arrays from jsdom, iframes or workers.
+  if (ArrayBuffer.isView(input)) return bytesSource(new Uint8Array(input.buffer, input.byteOffset, input.byteLength));
+  const tag = Object.prototype.toString.call(input);
+  if (tag === '[object ArrayBuffer]' || tag === '[object SharedArrayBuffer]') return bytesSource(new Uint8Array(input as ArrayBuffer));
+  if (isByteSource(input)) return input;
+  if (typeof (input as BlobLike).slice === 'function') return blobSource(input as BlobLike);
+  throw new TypeError('expected Uint8Array, ArrayBuffer, Blob/File or ByteSource');
+}
+
 /** Reads InfluxDB TSM (tsm1, version 1) files. */
 export class TSMReader {
   private readonly index = new Map<string, KeyInfo>();
@@ -102,8 +142,8 @@ export class TSMReader {
   ) {}
 
   /** Opens a TSM file from bytes or any {@link ByteSource} and loads its index. */
-  static async open(input: Uint8Array | ByteSource): Promise<TSMReader> {
-    const source = input instanceof Uint8Array ? bytesSource(input) : input;
+  static async open(input: Uint8Array | ArrayBuffer | ByteSource | BlobLike): Promise<TSMReader> {
+    const source = toSource(input);
     if (source.size < HEADER_SIZE + FOOTER_SIZE) throw new TSMFormatError('file too small to be a TSM file');
 
     const header = view(await source.read(0, HEADER_SIZE));
@@ -142,12 +182,19 @@ export class TSMReader {
       if (i + count * INDEX_ENTRY_SIZE > b.length) throw new TSMFormatError('index: truncated entries');
       const entries: IndexEntry[] = [];
       for (let e = 0; e < count; e++, i += INDEX_ENTRY_SIZE) {
-        entries.push({
+        const entry = {
           minTime: dv.getBigInt64(i),
           maxTime: dv.getBigInt64(i + 8),
           offset: Number(dv.getBigUint64(i + 16)),
           size: dv.getUint32(i + 24),
-        });
+        };
+        // Blocks must sit between the header and the index; this also stops a
+        // crafted size from triggering a huge read/allocation.
+        if (entry.size < 5 || entry.offset < HEADER_SIZE || entry.offset + entry.size > this.indexOffset) {
+          throw new TSMFormatError(`index: block for "${key}" points outside the data section`);
+        }
+        if (entry.minTime > entry.maxTime) throw new TSMFormatError(`index: block for "${key}" has minTime > maxTime`);
+        entries.push(entry);
       }
       this.index.set(key, { key, type, entries, ...parseKey(key) });
     }
@@ -208,7 +255,7 @@ export class TSMReader {
           throw new TSMFormatError(`checksum mismatch for block of ${key} at offset ${entry.offset}`);
         }
       }
-      const decoded = decodeBlock(block);
+      const decoded = decodeBlock(block, { maxPointsPerBlock: options.maxPointsPerBlock });
       for (let i = 0; i < decoded.times.length; i++) {
         const t = decoded.times[i];
         if (start !== undefined && t < start) continue;

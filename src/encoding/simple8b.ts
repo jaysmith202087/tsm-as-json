@@ -1,4 +1,4 @@
-import { TSMFormatError, view } from './bytes.js';
+import { checkCount, DEFAULT_MAX_POINTS_PER_BLOCK, TSMFormatError, view } from './bytes.js';
 
 // selector -> [values per word, bits per value]; selectors 0 and 1 are runs of 1s.
 const SELECTORS: ReadonlyArray<readonly [number, number]> = [
@@ -10,7 +10,7 @@ const SELECTORS: ReadonlyArray<readonly [number, number]> = [
  * Decodes a sequence of big-endian simple8b words (as written by
  * github.com/jwilder/encoding/simple8b) into uint64 values.
  */
-export function decodeSimple8b(b: Uint8Array): bigint[] {
+export function decodeSimple8b(b: Uint8Array, maxValues = DEFAULT_MAX_POINTS_PER_BLOCK): bigint[] {
   if (b.length % 8 !== 0) throw new TSMFormatError('simple8b data is not a multiple of 8 bytes');
   const dv = view(b);
   const out: bigint[] = [];
@@ -20,6 +20,7 @@ export function decodeSimple8b(b: Uint8Array): bigint[] {
     const sel = hiWord >>> 28;
     const hi = hiWord & 0x0fffffff; // payload bits 32..59
     const [n, bits] = SELECTORS[sel];
+    checkCount(out.length + n, maxValues, 'simple8b');
     if (bits === 0) {
       for (let i = 0; i < n; i++) out.push(1n);
       continue;
