@@ -11,3 +11,11 @@ Daily security & compatibility runs (Dec 11, 2026 – Jan 10, 2027). Each entry:
 - Node.js Dec 9 security release (22.24.0 / 24.24.0 / 26.15.0): HTTP/2, TLS, PEM issues; nothing the package calls directly. CI pins majors only, so it picks the patched versions up. Users connecting `pg` over TLS should upgrade Node.
 - Gate: typecheck, 41 tests (Postgres included), build, publint/attw, smoke, compat 24/24 (headless Chrome): all passed.
 - Open: Node 26 is the newest LTS line but isn't in the CI test matrix (`node: [22, 24]`). Couldn't verify it locally this run, so not added yet.
+
+### 2026-12-12 (day 2)
+- `npm audit`: 0 vulnerabilities at root, compat/react, compat/vue, compat/angular. Zero runtime deps; `pg` still an optional peer.
+- Latest seen: unchanged from day 1 (TypeScript 7.0.2, React 19.3.1, Vue 3.5.47, Angular 22.3.3, Vite 8.4.2, vitest 5.1.2, pg 8.23.1). No new major/minor: compat apps and TS_VERSIONS unchanged.
+- Bumped dev deps within semver: tsx 4.23.15 → 4.23.16, @arethetypeswrong/cli 0.18.5 → 0.18.6.
+- Actions pins still latest (checkout v7.0.1, setup-node v7.2.0, codeql-action v4.39.6). No new advisories found for the watched packages; no new Node.js security release since Dec 9. Only PR refs #1–#3 (closed). No source code changed since last run.
+- Gate: typecheck, 41 tests (Postgres included), build, publint/attw, smoke, compat 24/24 (headless Chrome): all passed.
+- Open: Node 26 still not in the CI matrix; downloading a Node 26 binary to verify it locally was blocked in this environment, so it stays open.
