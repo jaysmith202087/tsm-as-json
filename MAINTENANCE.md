@@ -19,3 +19,10 @@ Daily security & compatibility runs (Dec 11, 2026 – Jan 10, 2027). Each entry:
 - Actions pins still latest (checkout v7.0.1, setup-node v7.2.0, codeql-action v4.39.6). No new advisories found for the watched packages; no new Node.js security release since Dec 9. Only PR refs #1–#3 (closed). No source code changed since last run.
 - Gate: typecheck, 41 tests (Postgres included), build, publint/attw, smoke, compat 24/24 (headless Chrome): all passed.
 - Open: Node 26 still not in the CI matrix; downloading a Node 26 binary to verify it locally was blocked in this environment, so it stays open.
+
+### 2026-12-13 (day 3)
+- `npm audit`: 0 vulnerabilities at root, compat/react, compat/vue, compat/angular. Zero runtime deps; `pg` still an optional peer. `npm outdated`: only @types/node (held on 22 on purpose).
+- Latest seen: unchanged (TypeScript 7.0.2, React 19.3.1, Vue 3.5.47 / vue-tsc 3.4.1, Angular 22.3.3 / CLI 22.3.1, Vite 8.4.2, vitest 5.1.2, pg 8.23.1, tsx 4.23.16, publint 0.3.25, attw 0.18.6). No new major/minor: compat apps and TS_VERSIONS unchanged.
+- Actions pins still latest (checkout v7.0.1, setup-node v7.2.0, codeql-action v4.39.6). No new advisories for the watched packages; no Node.js security release since Dec 9. Only PR refs #1–#3 (closed). No source code changed since last run.
+- Gate: typecheck, 41 tests (Postgres included), build, publint/attw, smoke, compat 24/24 (headless Chrome): all passed. No dependency changes today.
+- Open: Node 26 still not in the CI matrix (can't fetch a Node 26 binary here to verify locally).
