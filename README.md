@@ -320,7 +320,7 @@ Every CI run installs the packed npm tarball, exactly what users get, into real 
 | **React** 19 (Vite, TypeScript 7) | type-check, production build, decodes a TSM file in headless Chrome |
 | **Vue** 3.5 (Vite, `vue-tsc`) | type-check, production build, decodes a TSM file in headless Chrome |
 | **Angular** 22 (Angular CLI) | strict build, decodes a TSM file in headless Chrome |
-| **TypeScript** 4.7, 5.0, 5.9, 6.0, 7.0 | `node10`, `node16` (CJS and ESM) and `bundler` resolution, compiled and run |
+| **TypeScript** 4.7, 5.0, 5.9, 6.0, 7.0, 7.1 | `node10`, `node16` (CJS and ESM) and `bundler` resolution, compiled and run |
 | **Node.js** 18, 20, 22, 24 | ESM `import` and CommonJS `require` |
 
 The apps live in [`compat/`](compat). Run them locally with `npm run compat` (or `node compat/run.mjs react`). Packaging is also linted with `publint` and `@arethetypeswrong/cli` on every run.

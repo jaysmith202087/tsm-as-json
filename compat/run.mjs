@@ -6,7 +6,7 @@
 //   node compat/run.mjs              # everything
 //   node compat/run.mjs ts react     # a subset: ts | react | vue | angular
 //
-// Env: TS_VERSIONS="4.7 5.0 5.9 6.0 7.0"  CHROME=/path/to/chrome
+// Env: TS_VERSIONS="4.7 5.0 5.9 6.0 7.0 7.1"  CHROME=/path/to/chrome
 import { execFileSync, spawn } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -50,7 +50,7 @@ console.log(`packed ${tgz}\n`);
 if (want('ts')) {
   const dir = join(here, 'typescript');
   sh('npm', ['install', '--no-save', '--no-audit', '--no-fund', tgz, '@types/node@^22'], dir);
-  const versions = (process.env.TS_VERSIONS ?? '4.7 5.0 5.9 6.0 7.0').split(/\s+/).filter(Boolean);
+  const versions = (process.env.TS_VERSIONS ?? '4.7 5.0 5.9 6.0 7.0 7.1').split(/\s+/).filter(Boolean);
   const modes = ['node10', 'node16-cjs', 'node16-esm', 'bundler'];
   for (const v of versions) {
     const major = Number(v.split('.')[0]);

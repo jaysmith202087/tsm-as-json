@@ -42,3 +42,12 @@ Daily security & compatibility runs (Dec 11, 2026 – Jan 10, 2027). Each entry:
 - Advisories: the actively exploited Vite dev-server CVE-2026-140097 (GHSA-p4f5-76q4-ffq7) only affects vite ≤8.3.6; we're on 8.4.x, so not affected. No other new advisories for watched packages; no Node.js security release since Dec 9. Only PR refs #1–#3 (closed). No source code changed since last run.
 - Gate: typecheck, 41 tests (Postgres included), build, publint/attw, smoke, compat 24/24 (headless Chrome): all passed.
 - Open: Node 26 still not in the CI matrix (can't fetch a Node 26 binary here to verify locally).
+
+### 2026-12-18 (day 8)
+- No log entries for Dec 16–17: those runs left no commits, so nothing was checked on those days. `npm audit`: 0 vulnerabilities at root, compat/react, compat/vue, compat/angular. Zero runtime deps; `pg` still an optional peer.
+- Latest seen: **TypeScript 7.1.2 (new minor, released Dec 17)**, React 19.3.1, Vue 3.5.48 / vue-tsc 3.4.3, Angular 22.3.4 / CLI 22.3.2, Vite 8.4.4, vitest 5.1.2, pg 8.23.1.
+- Changed: root typescript ^7.0.2 → ^7.1.2; compat/react typescript ~7.0.2 → ~7.1.2; added 7.1 to TS_VERSIONS (README/CHANGELOG updated, 4.7 still oldest). compat/vue: vue 3.5.48, vue-tsc 3.4.3. compat/angular: Angular 22.3.4 / CLI 22.3.2 (stays on TS 6.0: Angular's peer range is `>=6.0 <6.1`; Vue app also stays on 6.0).
+- Applied Dependabot PR #4 on main (dev-only: prettier 3.10.3, @types/react 19.3.4, oxlint 1.98.0; lockfiles resolve only from registry.npmjs.org). PR #4 can be closed.
+- Advisories: nothing new beyond the Dec 9 Node.js release and the Vite CVE-2026-140097 (both logged earlier, not affected). Malicious typosquat `@vitest-core/vitest` reported this week: not in any lockfile. Actions pins still latest (checkout v7.0.1, setup-node v7.2.0, codeql-action v4.39.7). No source code changed.
+- Gate: typecheck, 41 tests (Postgres included), build, publint/attw, smoke, compat 27/27 (headless Chrome): all passed.
+- Open: Node 26 still not in the CI matrix.
