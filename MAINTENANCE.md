@@ -59,3 +59,11 @@ Daily security & compatibility runs (Dec 11, 2026 – Jan 10, 2027). Each entry:
 - Advisories: nothing new beyond the Dec 9 Node.js release (logged earlier). PR refs #1–#4 only (#4 already applied on day 8; can be closed). No source code changed since last run.
 - Gate: typecheck, 41 tests (Postgres included), build, publint/attw, smoke, compat 27/27 (headless Chrome): all passed.
 - Open: Node 26 still not in the CI matrix.
+
+### 2026-12-20 (day 10)
+- `npm audit`: 0 vulnerabilities at root, compat/react, compat/vue, compat/angular. Zero runtime deps; `pg` still an optional peer. Root `npm outdated`: only @types/node (held on 22 on purpose).
+- Latest seen: TypeScript 7.1.2, React 19.3.1, Vue 3.5.48 / vue-tsc 3.4.4 (new patch), Angular 22.3.4 / CLI 22.3.2, Vite 8.4.4, vitest 5.1.2, pg 8.23.1, tsx 4.23.16, publint 0.3.25, attw 0.18.6. No new major/minor: TS_VERSIONS unchanged.
+- Changed: compat/vue vue-tsc 3.4.3 → 3.4.4 (dev-only, within semver). Actions pins still latest (checkout v7.0.1, setup-node v7.2.0, codeql-action v4.39.7).
+- Advisories: Node.js CVE-2026-143945 (critical, JSON.parse memory corruption, Dec 17) affects only Node 26 ≤26.15.0 — fixed in 26.15.1. Not a package issue (CI/release use Node 18–24; 22/24 unaffected), but users on Node 26 must upgrade their runtime. Nothing new for the watched npm packages. PR refs #1–#4 only. No source code changed.
+- Gate: typecheck, 41 tests (Postgres included), build, publint/attw, smoke, compat 27/27 (headless Chrome): all passed.
+- Open: Node 26 still not in the CI matrix; when added, require ≥26.15.1.
