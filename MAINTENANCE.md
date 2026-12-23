@@ -75,3 +75,11 @@ Daily security & compatibility runs (Dec 11, 2026 – Jan 10, 2027). Each entry:
 - Advisories: nothing new for the watched packages or Node.js beyond those already logged (Vite CVE-2026-140097, Node 26 CVE-2026-143945; not affected). PR refs #1–#4 only. No source code changed.
 - Gate: typecheck, 41 tests (Postgres included), build, publint/attw, smoke, compat 27/27 (headless Chrome): all passed.
 - Open: Node 26 still not in the CI matrix; when added, require ≥26.15.1.
+
+### 2026-12-22 (day 12)
+- `npm audit`: 0 vulnerabilities at root, compat/react, compat/vue, compat/angular. Zero runtime deps; `pg` still an optional peer. Root `npm outdated`: only @types/node (held on 22 on purpose).
+- Latest seen: TypeScript 7.1.2, React 19.3.1, Vue 3.5.48 / vue-tsc 3.4.4, Angular 22.3.4 / CLI 22.3.2, Vite 8.4.5, **@vitejs/plugin-react 6.4.0 (new minor)**, plugin-vue 6.1.2, vitest 5.1.2, pg 8.23.1, tsx 4.23.16, publint 0.3.25, attw 0.18.6. No new TS/React/Vue/Angular/Vite major or minor: TS_VERSIONS unchanged.
+- Changed: compat/react @vitejs/plugin-react 6.3.1 → 6.4.0 (dev-only, within semver). Actions pins still latest (checkout v7.0.1, setup-node v7.2.0, codeql-action v4.39.7).
+- Advisories: nothing new for the watched packages or Node.js beyond those already logged (Dec 9 Node release, Vite CVE-2026-140097, Node 26 CVE-2026-143945; not affected). Recent @vitejs/plugin-rsc advisories don't apply (not used). PR refs #1–#4 only. No source code changed.
+- Gate: typecheck, 41 tests (Postgres included), build, publint/attw, smoke, compat 27/27 (headless Chrome): all passed.
+- Open: Node 26 still not in the CI matrix; when added, require ≥26.15.1.
