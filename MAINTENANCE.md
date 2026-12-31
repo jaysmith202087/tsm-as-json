@@ -139,3 +139,11 @@ Daily security & compatibility runs (Dec 11, 2026 – Jan 10, 2027). Each entry:
 - Advisories: web search found nothing new that affects us. @angular/upgrade GHSA-xv7p-c2jx-4fj7 (moderate XSS, Dec 3) doesn't apply: not in any lockfile. No open PRs. CodeQL alerts not readable with this run's access (HTTP 403); CI and CodeQL workflows succeeded on the previous commit. No source code changed.
 - Gate: typecheck, 41 tests (Postgres included), build, publint/attw, smoke, compat 27/27 (headless Chrome): all passed.
 - Open: bump tsx to 4.23.18+ if it still looks clean. Node 26 still not in the CI matrix; when added, require ≥26.15.1.
+
+### 2026-12-30 (day 20)
+- `npm audit`: 0 vulnerabilities at root, compat/react, compat/vue, compat/angular. Zero runtime deps; `pg` still an optional peer. `npm outdated`: only @types/node (held on 22) and TS 7.x in compat/vue + compat/angular (held on 6.0: vue-tsc/Angular peer ranges).
+- Latest seen: unchanged from day 19 (TypeScript 7.1.2, React 19.3.1, Vue 3.5.48 / vue-tsc 3.4.5, Angular 22.3.4 / CLI 22.3.2, Vite 8.4.6, plugin-react 6.4.0, plugin-vue 6.1.2, vitest 5.1.2, pg 8.23.1, tsx 4.23.18, publint 0.3.25, attw 0.18.6). TS_VERSIONS unchanged.
+- Changed: tsx 4.23.16 → 4.23.18 in the root lockfile (dev-only, held on day 19). Compared the two tarballs: same dependencies, no install scripts, no new URLs or env access; npm provenance points to the tsx repo's release workflow. Release notes page couldn't be read (rate limit). Actions pins still latest (checkout v7.0.1, setup-node v7.2.0, codeql-action v4.39.7).
+- Advisories: tsx CVE-2026-160213 (medium, published Dec 26: predictable temp cache dir, local attacker) affects ≤4.23.15 and was fixed in 4.23.16, which we've used since day 2; dev-only, never shipped to users. Web search found nothing else new. No open PRs. CodeQL alerts not readable with this run's access (HTTP 403); CI and CodeQL workflows succeeded on the previous commit. No source code changed.
+- Gate: typecheck, 41 tests (Postgres included), build, publint/attw, smoke, compat 27/27 (headless Chrome): all passed.
+- Open: Node 26 still not in the CI matrix; when added, require ≥26.15.1.
