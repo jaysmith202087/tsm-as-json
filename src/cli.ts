@@ -224,6 +224,9 @@ async function loadPostgres(
 ): Promise<number> {
   const connectionString = url === 'env' ? process.env.DATABASE_URL : url;
   if (!connectionString) throw new Error('--postgres env was given but DATABASE_URL is not set');
+  // pg <= 8.23.1 writes decoded NULs into its startup message, which would let a URL
+  // smuggle in extra server parameters such as search_path (CVE-2026-142201).
+  if (/%00|\0/.test(connectionString)) throw new Error('the Postgres connection string must not contain NUL characters');
   let Client: typeof import('pg').Client;
   try {
     const mod = await import('pg');

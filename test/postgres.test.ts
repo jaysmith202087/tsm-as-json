@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -49,6 +49,7 @@ describe('Postgres loader', () => {
   it('quotes identifiers', () => {
     expect(quoteIdent('a.b')).toBe('"a"."b"');
     expect(quoteIdent('we"ird')).toBe('"we""ird"');
+    expect(() => quoteIdent('a\u0000b')).toThrow(/NUL/);
     expect(createTableSQL('points', 'x.y')[0]).toBe('CREATE SCHEMA IF NOT EXISTS "x"');
     expect(createTableSQL('points', 'x.y')[1]).toContain('CREATE TABLE IF NOT EXISTS "x"."y"');
   });
@@ -141,6 +142,17 @@ describe('Postgres loader', () => {
       { p: 'polluted', v: 'nul\uFFFDinside' },
       { p: 'polluted', v: '\uFFFD' },
     ]);
+  });
+
+  // Needs no server: the CLI must refuse before connecting (CVE-2026-142201 in pg <= 8.23.1).
+  it('CLI rejects connection strings with encoded NULs', () => {
+    const r = spawnSync(
+      process.execPath,
+      ['--import', 'tsx', fileURLToPath(new URL('../src/cli.ts', import.meta.url)), sample, '--postgres', 'postgres://u:p@127.0.0.1:1/db?application_name=x%00search_path%00evil'],
+      { encoding: 'utf8' },
+    );
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toMatch(/must not contain NUL/);
   });
 
   it('loads from the CLI', async (ctx) => {

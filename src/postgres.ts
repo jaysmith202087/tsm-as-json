@@ -58,6 +58,7 @@ export interface LoadResult {
 /** Quotes a possibly schema-qualified identifier: `my schema.t` → `"my schema"."t"`. */
 export function quoteIdent(name: string): string {
   if (!name) throw new Error('table name must not be empty');
+  if (name.includes('\u0000')) throw new Error('table name must not contain NUL characters');
   return name
     .split('.')
     .map((part) => `"${part.replace(/"/g, '""')}"`)
