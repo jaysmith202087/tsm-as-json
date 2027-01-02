@@ -156,3 +156,12 @@ Daily security & compatibility runs (Dec 11, 2026 – Jan 10, 2027). Each entry:
 - Other advisories: vite-plus CVE-2026-162118/162119 (Dec 29) don't apply: not installed (only named as an optional peer of oxlint in compat/react). Web search found no Node.js security release after Dec 9. No open PRs. CodeQL alerts not readable (HTTP 403); CI and CodeQL workflows succeeded on the previous commit.
 - Gate: typecheck, 42 tests (Postgres included), build, publint/attw, smoke, compat 27/27 (headless Chrome): all passed.
 - Open: bump pg once a release fixes CVE-2026-142201; library users who build their own `pg` client from untrusted settings stay exposed until then. Node 26 still not in the CI matrix; when added, require ≥26.15.1.
+
+### 2027-01-01 (day 22)
+- `npm audit`: 0 vulnerabilities at root, compat/react, compat/vue, compat/angular. Zero runtime deps; `pg` still an optional peer. `npm outdated`: only @types/node (held on 22) and TS 7.x in compat/vue + compat/angular (held on 6.0: vue-tsc/Angular peer ranges).
+- Latest seen: unchanged from day 21 (TypeScript 7.1.2, React 19.3.1, vue-tsc 3.4.5, Angular 22.3.4 / CLI 22.3.2, Vite 8.4.6, plugin-react 6.4.0, plugin-vue 6.1.2, vitest 5.1.2, pg 8.23.1, tsx 4.23.18, publint 0.3.25, attw 0.18.6), except **Vue 3.5.49 (new patch)**. TS_VERSIONS unchanged. Actions pins still latest (checkout v7.0.1, setup-node v7.2.0, codeql-action v4.39.7).
+- Changed: compat/vue Vue 3.5.48 → 3.5.49 (lockfile only, test app only). Published about 23 h before this run; has npm provenance, no install scripts, and a pattern scan of the tarball diff found no new network, eval or child-process use. Changelog not read.
+- CVE-2026-142201 (pg): still no fixed release (pg 8.23.1 / pg-protocol 1.16.1 are the latest). Fuzzed day 21's CLI guard against `pg-connection-string`: about 440k parsed URLs without `%00`, none decoded to a NUL.
+- Other advisories: web search found nothing new that affects us and no Node.js security release after Dec 9 (GitHub's advisory API isn't reachable from these runs). No open PRs. CodeQL alerts not readable (HTTP 403); CI succeeded on the previous commit. No source code changed.
+- Gate: typecheck, 42 tests (Postgres included), build, publint/attw, smoke, compat 27/27 (headless Chrome): all passed.
+- Open: bump pg once a release fixes CVE-2026-142201. Node 26 still not in the CI matrix; when added, require ≥26.15.1.
